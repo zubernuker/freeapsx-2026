@@ -18,7 +18,7 @@ class PluginManager {
                 {
                     if let bundle = Bundle(url: pluginURL) {
                         if bundle.isLoopPlugin, !bundle.isSimulator /* || FeatureFlags.allowSimulators*/ {
-                            log.debug("Found loop plugin: \(pluginURL.absoluteString)",)
+                            log.debug("Found loop plugin: \(pluginURL.absoluteString)")
                             bundles.append(bundle)
                         }
                     }

@@ -123,15 +123,7 @@ extension Home {
                 recentGlucose: $state.recentGlucose,
                 delta: $state.glucoseDelta,
                 units: $state.data.units,
-                alarm: $state.alarm,
-                lowGlucose: $state.data.lowGlucose,
-                highGlucose: $state.data.highGlucose,
-                alwaysUseColors: $state.alwaysUseColors,
-                displayDelta: $state.displayDelta,
-                scrolling: $displayGlucose, displaySAGE: $state.displaySAGE,
-                displayExpiration: $state.displayExpiration,
-                sensordays: $state.sensorDays,
-                timerDate: $state.data.timerDate
+                alarm: $state.alarm
             )
             .onTapGesture {
                 if state.alarm == nil {
@@ -157,8 +149,7 @@ extension Home {
                 battery: $state.battery,
                 name: $state.pumpName,
                 expiresAtDate: $state.pumpExpiresAtDate,
-                timerDate: $state.data.timerDate, timeZone: $state.timeZone,
-                state: state
+                timerDate: $state.data.timerDate
             )
             .onTapGesture {
                 if state.pumpDisplayState != nil {
@@ -258,22 +249,109 @@ extension Home {
         }
 
         var infoPanel: some View {
-            info.frame(height: 26)
-                .background {
-                    InfoPanelBackground(colorScheme: colorScheme)
+            HStack(alignment: .center) {
+                if state.pumpSuspended {
+                    Text("Pump suspended")
+                        .font(.system(size: 12, weight: .bold)).foregroundColor(.loopGray)
+                        .padding(.leading, 8)
+                } else if let tempRate = state.tempRate {
+                    if state.apsManager.isManualTempBasal {
+                        Text(
+                            (numberFormatter.string(from: tempRate as NSNumber) ?? "0") +
+                                NSLocalizedString(" U/hr", comment: "Unit per hour with space") +
+                                NSLocalizedString(" -  Manual Basal ⚠️", comment: "Manual Temp basal")
+                        )
+                        .font(.system(size: 12, weight: .bold)).foregroundColor(.insulin)
+                        .padding(.leading, 8)
+                    } else {
+                        Text(
+                            (numberFormatter.string(from: tempRate as NSNumber) ?? "0") +
+                                NSLocalizedString(" U/hr", comment: "Unit per hour with space")
+                        )
+                        .font(.system(size: 12, weight: .bold)).foregroundColor(.insulin)
+                        .padding(.leading, 8)
+                    }
                 }
+
+                if let tempTarget = state.tempTarget {
+                    Text(tempTarget.displayName).font(.caption).foregroundColor(.secondary)
+                    if state.data.units == .mmolL {
+                        Text(
+                            targetFormatter
+                                .string(from: (tempTarget.targetBottom?.asMmolL ?? 0) as NSNumber)!
+                        )
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        if tempTarget.targetBottom != tempTarget.targetTop {
+                            Text("-").font(.caption)
+                                .foregroundColor(.secondary)
+                            Text(
+                                targetFormatter
+                                    .string(from: (tempTarget.targetTop?.asMmolL ?? 0) as NSNumber)! +
+                                    " \(state.data.units.rawValue)"
+                            )
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        } else {
+                            Text(state.data.units.rawValue).font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+
+                    } else {
+                        Text(targetFormatter.string(from: (tempTarget.targetBottom ?? 0) as NSNumber)!)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        if tempTarget.targetBottom != tempTarget.targetTop {
+                            Text("-").font(.caption)
+                                .foregroundColor(.secondary)
+                            Text(
+                                targetFormatter
+                                    .string(from: (tempTarget.targetTop ?? 0) as NSNumber)! +
+                                    " \(state.data.units.rawValue)"
+                            )
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        } else {
+                            Text(state.data.units.rawValue).font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+                Spacer()
+                if let progress = state.bolusProgress {
+                    Text("Bolusing")
+                        .font(.system(size: 12, weight: .bold)).foregroundColor(.insulin)
+                    ProgressView(value: Double(progress))
+                        .progressViewStyle(BolusProgressViewStyle())
+                        .padding(.trailing, 8)
+                        .onTapGesture {
+                            state.cancelBolus()
+                        }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: 30)
         }
 
         var mainChart: some View {
             ZStack {
-                if state.animatedBackground {
-                    SpriteView(scene: spriteScene, options: [.allowsTransparency])
-                        .ignoresSafeArea()
-                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-                }
-                MainChartView(data: state.data, triggerUpdate: $triggerUpdate)
+                MainChartView(
+                    glucose: $state.data.glucose,
+                    suggestion: $state.data.suggestion,
+                    tempBasals: $state.data.tempBasals,
+                    boluses: $state.data.boluses,
+                    suspensions: $state.data.suspensions,
+                    hours: .constant(state.filteredHours),
+                    maxBasal: $state.data.maxBasal,
+                    autotunedBasalProfile: $state.data.autotunedBasalProfile,
+                    basalProfile: $state.data.basalProfile,
+                    tempTargets: $state.data.tempTargets,
+                    carbs: $state.data.carbs,
+                    timerDate: $state.data.timerDate,
+                    units: $state.data.units,
+                    smooth: $state.data.smooth
+                )
             }
-            .padding(.bottom, 5)
+            .padding(.bottom)
             .modal(for: .dataTable, from: self)
         }
 
@@ -290,10 +368,11 @@ extension Home {
                             Button { state.showModal(for: .addCarbs(editMode: false, override: false, mode: .meal)) }
                             label: {
                                 ZStack(alignment: Alignment(horizontal: .trailing, vertical: .bottom)) {
-                                    Image(systemName: "fork.knife")
+                                    Image("carbs")
                                         .renderingMode(.template)
-                                        .font(.custom("Buttons", size: 24))
-                                        .foregroundStyle(colorScheme == .dark ? .loopYellow : .orange)
+                                        .resizable()
+                                        .frame(width: 24, height: 24)
+                                        .foregroundColor(.loopYellow)
                                         .padding(8)
                                     if let carbsReq = state.carbsRequired {
                                         Text(numberFormatter.string(from: carbsReq as NSNumber)!)
@@ -326,25 +405,10 @@ extension Home {
                             }
                             Spacer()
                         }
-                        Button {
-                            (state.bolusProgress != nil) ? showBolusActiveAlert = true :
-                                state.showModal(for: .bolus(
-                                    waitForSuggestion: state.useCalc ? true : false,
-                                    fetch: false
-                                ))
-                        }
-                        label: {
-                            Image(systemName: "syringe")
-                                .renderingMode(.template)
-                                .font(.custom("Buttons", size: 24))
-                        }
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(.insulin)
-                        Spacer()
                         if state.allowManualTemp {
                             Button { state.showModal(for: .manualTempBasal) }
                             label: {
-                                Image("bolus1")
+                                Image("target1")
                                     .renderingMode(.template)
                                     .resizable()
                                     .frame(width: IAPSconfig.buttonSize, height: IAPSconfig.buttonSize, alignment: .bottom)
@@ -375,33 +439,43 @@ extension Home {
                             Spacer()
                         }
                         if state.useTargetButton {
-                            Image(systemName: "target")
-                                .renderingMode(.template)
-                                .font(.custom("Buttons", size: 24))
-                                .padding(8)
-                                .foregroundStyle(.loopGreen)
+                            Button { state.showModal(for: .addTempTarget) }
+                            label: {
+                                Image("target")
+                                    .renderingMode(.template)
+                                    .resizable()
+                                    .frame(width: 24, height: 24)
+                                    .padding(8)
+                            }.foregroundStyle(.loopGreen)
                                 .background(isTarget ? .green.opacity(0.15) : .clear)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                                .onTapGesture {
-                                    if isTarget {
-                                        showCancelTTAlert.toggle()
-                                    } else {
-                                        state.showModal(for: .addTempTarget)
-                                    }
-                                }
-                                .onLongPressGesture {
-                                    state.showModal(for: .addTempTarget)
-                                }
                             Spacer()
                         }
-                        Button { state.showModal(for: .settings) }
+                        Button {
+                            (state.bolusProgress != nil) ? showBolusActiveAlert = true :
+                                state.showModal(for: .bolus(
+                                    waitForSuggestion: state.useCalc ? true : false,
+                                    fetch: false
+                                ))
+                        }
                         label: {
-                            Image(systemName: "gear")
+                            Image("bolus")
                                 .renderingMode(.template)
-                                .font(.custom("Buttons", size: 24))
+                                .resizable()
+                                .frame(width: 24, height: 24)
+                                .padding(8)
                         }
                         .buttonStyle(.borderless)
-                        .foregroundStyle(.gray)
+                        .foregroundStyle(.insulin)
+                        Spacer()
+                        Button { state.showModal(for: .settings) }
+                        label: {
+                            Image("settings1")
+                                .renderingMode(.template)
+                                .resizable()
+                                .frame(width: 24, height: 24)
+                                .padding(8)
+                        }
+                        .foregroundStyle(.loopGray)
                     }
                     .padding(.horizontal, state.allowManualTemp ? 10 : 24)
                     .padding(.bottom, geo.safeAreaInsets.bottom)
@@ -541,7 +615,7 @@ extension Home {
                 .frame(minHeight: 190)
                 .overlay {
                     ActiveIOBView(
-                        data: $state.iobData,
+                        data: $state.iobData
                     )
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 15))
@@ -676,53 +750,42 @@ extension Home {
         }
 
         @ViewBuilder private func headerView(_ geo: GeometryProxy) -> some View {
-            let height: CGFloat = displayGlucose ? 140 : 210
-            addHeaderBackground()
-                .frame(
-                    height: fontSize < .extraExtraLarge ? height + geo.safeAreaInsets.top : height + 10 + geo
-                        .safeAreaInsets.top
-                )
-                .clipShape(Rectangle())
-                .overlay {
-                    VStack {
-                        ZStack {
-                            if !displayGlucose {
-                                glucoseView.frame(maxHeight: .infinity, alignment: .center).offset(y: -5)
-                                loopView
-                                    .frame(
-                                        maxWidth: .infinity,
-                                        maxHeight: .infinity,
-                                        alignment: .topLeading
-                                    )
-                                    .padding(20)
-                                    .offset(x: 5, y: -10)
-                            }
-                            if displayGlucose {
-                                glucoseView.frame(maxHeight: .infinity, alignment: .center).offset(y: -10)
-                            } else {
-                                HStack {
-                                    carbsAndInsulinView
-                                        .frame(maxHeight: .infinity, alignment: .bottom)
-                                    Spacer()
-                                    pumpView
-                                        .frame(maxHeight: .infinity, alignment: .bottom)
-                                }
-                                .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                                .padding(.horizontal, 10)
-                                .padding(.bottom, 5)
-                            }
-                        }
+            HStack(alignment: .bottom) {
+                Spacer()
+                cobIobView
+                Spacer()
+                glucoseView
+                Spacer()
+                pumpView
+                Spacer()
+                loopView
+                Spacer()
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, geo.safeAreaInsets.top)
+            .padding(.bottom, 6)
+            .background(Color.gray.opacity(0.2))
+        }
 
-                        if displayGlucose {
-                            glucosePreview
-                        } else {
-                            infoPanelView
-                        }
-
-                        Divider()
-                    }
-                    .padding(.top, geo.safeAreaInsets.top)
-                }
+        var cobIobView: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("IOB").font(.footnote).foregroundColor(.secondary)
+                    Text(
+                        (numberFormatter.string(from: (state.data.suggestion?.iob ?? 0) as NSNumber) ?? "0") +
+                            NSLocalizedString(" U", comment: "Insulin unit")
+                    )
+                    .font(.footnote).fontWeight(.bold)
+                }.frame(alignment: .top)
+                HStack {
+                    Text("COB").font(.footnote).foregroundColor(.secondary)
+                    Text(
+                        (numberFormatter.string(from: (state.data.suggestion?.cob ?? 0) as NSNumber) ?? "0") +
+                            NSLocalizedString(" g", comment: "gram of carbs")
+                    )
+                    .font(.footnote).fontWeight(.bold)
+                }.frame(alignment: .bottom)
+            }
         }
 
         var glucosePreview: some View {
@@ -845,93 +908,29 @@ extension Home {
 
         var body: some View {
             GeometryReader { geo in
-                if onboarded.first?.firstRun ?? true, let openAPSSettings = state.openAPSSettings {
-                    /// If old iAPS user pre v5.7.1 OpenAPS settings will be reset, but can be restored in View below
-                    importResetSettingsView(settings: openAPSSettings)
-                } else {
-                    VStack(spacing: 0) {
-                        // Header View
-                        headerView(geo)
-                        ScrollView {
-                            VStack {
-                                // Main Chart
-                                chart
-                                // Adjust hours visible (X-Axis) and ratio display
-                                timeSetting
-                                    .overlay { isfView }
-                                // TIR Chart
-                                if !state.data.glucose.isEmpty {
-                                    preview.padding(.top, 15)
-                                }
-                                // Loops Chart
-                                loopPreview.padding(.vertical, 15)
-
-                                // COB Chart
-                                if state.carbData > 0 {
-                                    activeCOBView.padding(.bottom, 15)
-                                }
-
-                                // IOB Chart
-                                if !state.iobData.isEmpty {
-                                    activeIOBView.padding(.bottom, 15)
-                                }
-
-                                // Summary Views
-                                insulinView.padding(.bottom, 15)
-                                mealsView.padding(.bottom, 15)
-                            }
-                            .background {
-                                // Track vertical scroll
-                                GeometryReader { proxy in
-                                    let scrollPosition = proxy.frame(in: .named("HomeScrollView")).minY
-                                    let yThreshold: CGFloat = -550
-                                    Color.clear
-                                        .onChange(of: scrollPosition) {
-                                            if scrollPosition < yThreshold, state.iobs > 0 || state.carbData > 0,
-                                               !state.skipGlucoseChart
-                                            {
-                                                withAnimation(.easeOut(duration: 0.3)) { displayGlucose = true }
-                                            } else {
-                                                withAnimation(.easeOut(duration: 0.4)) { displayGlucose = false }
-                                            }
-                                        }
-                                }
-                            }
-                        }.coordinateSpace(name: "HomeScrollView")
-                        // Buttons
-                        buttonPanel(geo)
-                    }
-                    .background(
-                        colorScheme == .light ? IAPSconfig.homeViewBackgroundLight : IAPSconfig.homeViewBackgrundDark
-                    )
-                    .ignoresSafeArea(edges: .vertical)
-                    .overlay {
-                        if let progress = state.bolusProgress, let amount = state.bolusAmount {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 15)
-                                    .fill(
-                                        colorScheme == .light ? IAPSconfig
-                                            .homeViewBackgroundLight : IAPSconfig
-                                            .homeViewBackgrundDark
-                                    )
-                                    .frame(maxWidth: 320, maxHeight: 90)
-                                bolusProgressView(progress: progress, amount: amount)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .offset(y: -100)
-                        }
-                    }
-                    .onChange(of: scenePhase) {
-                        switch scenePhase {
-                        case .active:
-                            state.startTimer()
-                        case .background,
-                             .inactive:
-                            state.stopTimer()
-                        default:
-                            break
-                        }
-                    }
+                VStack(spacing: 0) {
+                    // Header View
+                    headerView(geo)
+                    infoPanel
+                    // Main Chart
+                    mainChart
+                    // Buttons
+                    buttonPanel(geo)
+                }
+                .edgesIgnoringSafeArea(.vertical)
+            }
+            .background(
+                colorScheme == .light ? IAPSconfig.homeViewBackgroundLight : IAPSconfig.homeViewBackgrundDark
+            )
+            .onChange(of: scenePhase) {
+                switch scenePhase {
+                case .active:
+                    state.startTimer()
+                case .background,
+                     .inactive:
+                    state.stopTimer()
+                default:
+                    break
                 }
             }
             .onAppear {
@@ -942,15 +941,7 @@ extension Home {
             .navigationTitle("Home")
             .navigationBarHidden(true)
             .ignoresSafeArea(.keyboard)
-            .sheet(isPresented: $displayAutoHistory) {
-                AutoISFHistoryView(units: state.data.units)
-                    .environment(\.colorScheme, colorScheme)
-            }
-            .sheet(isPresented: $displayDynamicHistory) {
-                DynamicHistoryView(units: state.data.units)
-                    .environment(\.colorScheme, colorScheme)
-            }
-            .popup(isPresented: state.isStatusPopupPresented, alignment: .bottom, direction: .bottom) {
+            .popup(isPresented: state.isStatusPopupPresented, alignment: .top, direction: .top) {
                 popup
                     .padding()
                     .background(

@@ -4,12 +4,12 @@ import UIKit
 enum AIPrompts {
     static func getAnalysisPrompt(
         _ request: AnalysisRequest,
-        responseSchema: [(String, Any)],
+        responseSchema: [(String, Any)]
     ) throws -> String {
         do {
             return try buildAnalysisPrompt(
                 request,
-                responseSchema: responseSchema,
+                responseSchema: responseSchema
             )
         } catch {
             throw AIFoodAnalysisError.requestCreationFailed
@@ -53,7 +53,7 @@ private let prompt_8_footer =
 
 private func buildAnalysisPrompt(
     _ request: AnalysisRequest,
-    responseSchema: [(String, Any)],
+    responseSchema: [(String, Any)]
 ) throws -> String {
     let instructions = switch request {
     case let .image(_, comment):

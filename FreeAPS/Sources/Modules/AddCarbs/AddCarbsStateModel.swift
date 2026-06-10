@@ -48,7 +48,7 @@ extension AddCarbs {
                 showModal(for: nil)
                 return
             }
-            carbs = min(carbs, maxCarbs)
+            // carbs = min(carbs, maxCarbs)
             id_ = UUID().uuidString
 
             let carbsToStore = [CarbsEntry(

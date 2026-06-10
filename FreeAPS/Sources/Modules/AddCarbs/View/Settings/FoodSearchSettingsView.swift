@@ -94,7 +94,7 @@ struct FoodSearchSettingsView: View {
         NavigationStack {
             Form {
                 Section(
-                    header: Text("Food Search Provider Configuration"),
+                    header: Text("Food Search Provider Configuration")
                 ) {
                     if state.ai {
                         Section(header: Text("Medical Disclaimer")) {
@@ -393,7 +393,7 @@ struct FoodSearchSettingsView: View {
                     }
 
                     Section(
-                        header: Text("Miscellaneous"),
+                        header: Text("Miscellaneous")
                     ) {
                         Toggle("AI Progress Animation", isOn: $aiProgressAnimation)
                     }

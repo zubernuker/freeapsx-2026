@@ -346,7 +346,7 @@ final class BaseDeviceDataManager: Injectable, DeviceDataManager {
                     noise: nil,
                     glucose: value,
                     type: "sgv",
-                    sessionStartDate: sessionStart,
+                    sessionStartDate: sessionStart
                 )
             }
 

@@ -117,7 +117,7 @@ final class AppGroupSource {
                     trendRate: nil, // TODO: add trend rate?
                     isDisplayOnly: false,
                     wasUserEntered: false,
-                    syncIdentifier: "\(Int(date.timeIntervalSince1970))",
+                    syncIdentifier: "\(Int(date.timeIntervalSince1970))"
                 )
             )
         }

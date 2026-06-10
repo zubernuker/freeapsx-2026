@@ -56,7 +56,7 @@ extension Home {
         @Published var loopStatistics: (Int, Int, Double, String) = (0, 0, 0, "")
         @Published var standing: Bool = false
         @Published var preview: Bool = true
-        @Published var useTargetButton: Bool = false
+        @Published var useTargetButton: Bool = true
         @Published var overrideHistory: [OverrideHistory] = []
         @Published var alwaysUseColors: Bool = false
         @Published var useCalc: Bool = true
@@ -81,12 +81,12 @@ extension Home {
         @Published var displaySAGE = true
         @Published var sensorDays: Double = 10
         @Published var carbButton: Bool = true
-        @Published var profileButton: Bool = true
+        @Published var profileButton: Bool = false
         @Published var mealData = MealData()
         @Published var ai: Bool = false
 
         // Chart data
-        var data = ChartModel(
+        @Published var data = ChartModel(
             suggestion: nil,
             glucose: [],
             activity: [],
@@ -336,7 +336,7 @@ extension Home {
                             let view = PumpConfig.PumpSettingsView(
                                 pumpManager: pumpManager,
                                 deviceManager: self.provider.deviceManager,
-                                completionDelegate: self,
+                                completionDelegate: self
                             ).asAny()
                             self.router.mainSecondaryModalView.send(view)
                         } else {

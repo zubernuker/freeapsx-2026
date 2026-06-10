@@ -121,7 +121,7 @@ extension CGM {
                         CGMSetupView(
                             cgmIdentifier: identifier,
                             deviceManager: state.deviceManager,
-                            completionDelegate: state,
+                            completionDelegate: state
                         )
                     }
                 }
@@ -133,7 +133,7 @@ extension CGM {
                         CGMSettingsView(
                             cgmManager: cgmManager,
                             deviceManager: state.deviceManager,
-                            completionDelegate: state,
+                            completionDelegate: state
                         )
                     }
                 }

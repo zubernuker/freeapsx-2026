@@ -368,7 +368,7 @@ import SwiftUI
             } else {
                 targetGroup = FoodItemGroup(
                     foodItems: [item],
-                    source: source,
+                    source: source
                 )
             }
         }
